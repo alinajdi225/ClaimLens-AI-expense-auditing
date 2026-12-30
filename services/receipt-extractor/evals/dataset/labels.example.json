@@ -1,0 +1,15 @@
+[
+  {
+    "file": "receipt-01.jpg",
+    "expected": {
+      "merchant_name": "Blue Door Bistro",
+      "transaction_date": "2026-11-04",
+      "currency": "USD",
+      "subtotal": 84.0,
+      "tax": 6.72,
+      "tip": 15.0,
+      "total": 105.72,
+      "category": "meals"
+    }
+  }
+]
