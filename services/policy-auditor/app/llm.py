@@ -102,6 +102,8 @@ class ClaudeAuditLLM:
                 response = self._call(message)
             except anthropic.BadRequestError as e:
                 raise AuditError(f"Claude rejected the request: {e.message}", 422) from e
+            except anthropic.AuthenticationError as e:
+                raise AuditError("Claude API authentication failed: check ANTHROPIC_API_KEY", 503) from e
             except anthropic.RateLimitError as e:
                 raise AuditError("Claude API rate limit reached, try again shortly", 503) from e
             except anthropic.APIStatusError as e:

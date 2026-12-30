@@ -102,6 +102,8 @@ class ClaudeReceiptLLM:
                 response = self._call(file_base64, media_type)
             except anthropic.BadRequestError as e:
                 raise ExtractionError(f"Claude rejected the request: {e.message}", 422) from e
+            except anthropic.AuthenticationError as e:
+                raise ExtractionError("Claude API authentication failed: check ANTHROPIC_API_KEY", 503) from e
             except anthropic.RateLimitError as e:
                 raise ExtractionError("Claude API rate limit reached, try again shortly", 503) from e
             except anthropic.APIStatusError as e:
