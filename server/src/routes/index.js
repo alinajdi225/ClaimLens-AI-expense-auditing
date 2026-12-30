@@ -2,6 +2,7 @@ import { Router } from 'express';
 import authRoutes from './auth.routes.js';
 import userRoutes, { orgRouter } from './users.routes.js';
 import claimRoutes from './claims.routes.js';
+import policyRoutes from './policies.routes.js';
 
 const router = Router();
 
@@ -13,5 +14,6 @@ router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
 router.use('/organization', orgRouter);
 router.use('/claims', claimRoutes);
+router.use('/policies', policyRoutes);
 
 export default router;
