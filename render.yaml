@@ -1,0 +1,91 @@
+# Render Blueprint: deploys the API, both AI services and the frontend.
+# New > Blueprint > pick this repo. Then fill in the "sync: false" values in the dashboard.
+envVarGroups:
+  - name: claimlens-shared
+    envVars:
+      - key: SERVICE_API_KEY
+        generateValue: true
+
+services:
+  - type: web
+    name: claimlens-extractor
+    runtime: python
+    rootDir: services/receipt-extractor
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: claimlens-shared
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ENVIRONMENT
+        value: production
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-6
+      - key: ANTHROPIC_API_KEY
+        sync: false
+
+  - type: web
+    name: claimlens-auditor
+    runtime: python
+    rootDir: services/policy-auditor
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: claimlens-shared
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ENVIRONMENT
+        value: production
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-6
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: MONGODB_URI # Atlas URI with database claimlens_auditor
+        sync: false
+      - key: VOYAGE_API_KEY # optional
+        sync: false
+
+  - type: web
+    name: claimlens-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/server.js
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: claimlens-shared
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_TIMEOUT_MS
+        value: 120000 # free instances cold-start slowly
+      - key: MONGODB_URI # Atlas URI with database claimlens
+        sync: false
+      - key: EXTRACTOR_URL # e.g. https://claimlens-extractor.onrender.com
+        sync: false
+      - key: AUDITOR_URL # e.g. https://claimlens-auditor.onrender.com
+        sync: false
+      - key: CLIENT_ORIGIN # e.g. https://claimlens.vercel.app
+        sync: false
+
+  - type: web
+    name: claimlens-web
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL # e.g. https://claimlens-api.onrender.com
+        sync: false
