@@ -110,6 +110,8 @@ const claimSchema = new mongoose.Schema(
       reviewedAt: Date,
       autoApproved: { type: Boolean, default: false },
     },
+    // Seeded demo data (pre-filled AI results) is labelled in the UI.
+    sample: { type: Boolean, default: false },
   },
   { timestamps: true },
 );
