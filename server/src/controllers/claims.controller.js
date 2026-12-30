@@ -206,6 +206,8 @@ export async function downloadReceipt(req, res) {
   res.setHeader('Content-Type', claim.receipt.mimeType);
   res.setHeader('Content-Length', file.length);
   res.setHeader('Cache-Control', 'private, max-age=3600');
+  // Files are user-supplied: never let one run script in the API's origin.
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
   res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(claim.receipt.fileName)}"`);
   openDownloadStream(claim.receipt.fileId).pipe(res);
 }
