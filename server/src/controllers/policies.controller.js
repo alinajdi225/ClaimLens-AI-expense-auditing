@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Policy } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { aiClient } from '../services/aiClient.js';
+import { deleteFile, readFile, saveFile } from '../services/storage.js';
 
 export const createPolicySchema = z.object({
   title: z.string().trim().min(3).max(200),
@@ -58,8 +59,16 @@ export async function createPolicy(req, res) {
     throw ApiError.badRequest('Upload a PDF/text file (field "file") or provide "text"');
   }
 
+  const fileId = await saveFile({
+    buffer,
+    fileName: fileName || `${req.body.title}.txt`,
+    mimeType,
+    metadata: { organization: req.orgId.toString(), kind: 'policy' },
+  });
+
   const policy = await Policy.create({
     organization: req.orgId,
+    file: { fileId, mimeType },
     title: req.body.title,
     fileName,
     sourceType,
@@ -76,6 +85,20 @@ export async function getPolicy(req, res) {
   const policy = await Policy.findOne({ _id: req.params.id, organization: req.orgId });
   if (!policy) throw ApiError.notFound('Policy not found');
   res.json({ policy });
+}
+
+export async function reindexPolicy(req, res) {
+  const policy = await Policy.findOne({ _id: req.params.id, organization: req.orgId });
+  if (!policy) throw ApiError.notFound('Policy not found');
+  if (!policy.file?.fileId) throw ApiError.badRequest('The original document is not available; upload it again');
+  if (policy.status === 'processing') throw ApiError.conflict('This policy is already being indexed');
+
+  const buffer = await readFile(policy.file.fileId);
+  policy.status = 'processing';
+  policy.error = '';
+  await policy.save();
+  setImmediate(() => indexInBackground(policy, buffer, policy.file.mimeType));
+  res.status(202).json({ policy });
 }
 
 export async function activatePolicy(req, res) {
@@ -99,6 +122,7 @@ export async function deletePolicy(req, res) {
     // The service may be down or the policy never indexed; the record still goes.
     console.warn('[policies] could not delete policy chunks:', err.message);
   }
+  if (policy.file?.fileId) await deleteFile(policy.file.fileId);
   await policy.deleteOne();
   res.status(204).end();
 }

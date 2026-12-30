@@ -72,6 +72,22 @@ describe('policies', () => {
     expect(policy.active).toBe(false);
   });
 
+  it('re-indexes a failed policy from the stored document', async () => {
+    const { token } = await registerOrg();
+    aiClient.indexPolicy.mockRejectedValueOnce(new Error('policy-auditor: unreachable'));
+    const res = await request(app).post('/api/policies').set(auth(token)).send({ title: 'Retry me', text: '# Meals\nUp to 90 USD.' });
+    await waitFor(async () => (await Policy.findById(res.body.policy._id)).status === 'failed');
+
+    const retry = await request(app).post(`/api/policies/${res.body.policy._id}/reindex`).set(auth(token));
+    expect(retry.status).toBe(202);
+    const policy = await waitFor(async () => {
+      const p = await Policy.findById(res.body.policy._id);
+      return p.status === 'ready' ? p : null;
+    });
+    expect(policy.active).toBe(true);
+    expect(aiClient.indexPolicy.mock.calls[1][0].buffer.toString()).toContain('Up to 90 USD.');
+  });
+
   it('switches the active policy', async () => {
     const { token, organization } = await registerOrg();
     const a = await Policy.create({ organization: organization._id, title: 'A', sourceType: 'text', status: 'ready', active: true });

@@ -19,6 +19,7 @@ router.post(
   validate(ctrl.createPolicySchema),
   asyncHandler(ctrl.createPolicy),
 );
+router.post('/:id/reindex', requireRole('admin'), asyncHandler(ctrl.reindexPolicy));
 router.post('/:id/activate', requireRole('admin'), asyncHandler(ctrl.activatePolicy));
 router.delete('/:id', requireRole('admin'), asyncHandler(ctrl.deletePolicy));
 
