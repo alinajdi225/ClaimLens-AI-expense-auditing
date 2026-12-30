@@ -12,6 +12,16 @@ export class AiServiceError extends Error {
 const RETRYABLE = new Set([502, 503, 504]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// FastAPI errors are either a string or a list of validation issues.
+function describeError(data, status) {
+  const { detail } = data ?? {};
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return `invalid request: ${detail.map((d) => `${(d.loc ?? []).slice(1).join('.')} ${d.msg}`).join('; ')}`;
+  }
+  return `HTTP ${status}`;
+}
+
 const SERVICES = {
   'receipt-extractor': () => env.extractorUrl,
   'policy-auditor': () => env.auditorUrl,
@@ -32,8 +42,7 @@ async function request(service, method, path, body) {
       const data = await res.json().catch(() => ({}));
       if (res.ok) return data;
 
-      const detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail ?? data);
-      lastError = new AiServiceError(service, detail || `HTTP ${res.status}`, res.status);
+      lastError = new AiServiceError(service, describeError(data, res.status), res.status);
       if (!RETRYABLE.has(res.status)) break;
     } catch (err) {
       lastError = new AiServiceError(
